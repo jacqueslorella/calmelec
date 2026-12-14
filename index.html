@@ -1,0 +1,502 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#0B1620">
+<meta name="description" content="Calmelec : calcul de motorisation électrique pour avion RC.">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Calmelec">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}</style>
+</head>
+<body>
+<title>Calmelec</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: en-tête fin, onglets, puis deux colonnes (saisie | résultats) qui s'empilent sur téléphone. */
+:root{
+  --bg:#EDF0F3; --surface:#FFFFFF; --surface-2:#F5F7F9; --ink:#101A24; --muted:#56616C; --line:#D6DCE2;
+  --accent:#0A6C8C; --accent-ink:#FFFFFF; --accent-soft:#DAEEF5;
+  --ok:#1B7F4B; --ok-soft:#DDF1E5; --warn:#9A5B00; --warn-soft:#FBEBCF; --bad:#B3261E; --bad-soft:#F9DEDC;
+  --c-batt:#0A6C8C; --c-motor:#D9822B; --c-rest:#CBD3DA;
+  --f-display:'Space Grotesk',system-ui,sans-serif; --f-text:'Inter',system-ui,sans-serif; --f-mono:'JetBrains Mono',ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0B131B; --surface:#121D28; --surface-2:#182635; --ink:#E7EDF2; --muted:#93A1AE; --line:#253343;
+  --accent:#5CC8EE; --accent-ink:#06222D; --accent-soft:#12303D;
+  --ok:#52D18A; --ok-soft:#14301F; --warn:#F0B35A; --warn-soft:#3A2A0E; --bad:#FF8A80; --bad-soft:#3E1714;
+  --c-batt:#5CC8EE; --c-motor:#F0A04D; --c-rest:#33424F; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0B131B; --surface:#121D28; --surface-2:#182635; --ink:#E7EDF2; --muted:#93A1AE; --line:#253343;
+  --accent:#5CC8EE; --accent-ink:#06222D; --accent-soft:#12303D;
+  --ok:#52D18A; --ok-soft:#14301F; --warn:#F0B35A; --warn-soft:#3A2A0E; --bad:#FF8A80; --bad-soft:#3E1714;
+  --c-batt:#5CC8EE; --c-motor:#F0A04D; --c-rest:#33424F; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 var(--f-text);padding-block:0 48px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1120px;margin:0 auto}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px;padding:28px 0 18px}
+.brand{font:700 30px/1 var(--f-display);letter-spacing:-.02em}
+.brand span{color:var(--accent)}
+.tag{color:var(--muted);font-size:14px}
+.themebtn{margin-left:auto;align-self:center;display:inline-flex;align-items:center;gap:8px;padding:7px 13px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font:500 13px var(--f-text);cursor:pointer}
+.themebtn:hover{border-color:var(--accent)}
+.themebtn .i-sun{display:none}
+.themebtn[aria-pressed=true] .i-sun{display:inline}
+.themebtn[aria-pressed=true] .i-moon{display:none}
+nav[role=tablist]{display:flex;gap:4px;border-bottom:1px solid var(--line);overflow-x:auto}
+nav a{padding:10px 16px;text-decoration:none;color:var(--muted);font-weight:500;border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}
+nav a[aria-selected=true]{color:var(--ink);border-color:var(--accent)}
+nav a:hover{color:var(--ink)}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+main{padding-top:22px}
+.cols{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:28px;align-items:start}
+@media (max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}}
+h2{font:600 13px/1.2 var(--f-text);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 12px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:20px}
+.field{display:grid;gap:7px;margin-bottom:20px;min-width:0}
+.field:last-child{margin-bottom:0}
+#d-custom .field:last-child{margin-bottom:20px}
+.field>label,.field>.lbl{font-weight:500;font-size:14px;display:flex;justify-content:space-between;gap:10px}
+.field .hint{color:var(--muted);font-weight:400;font-size:13px}
+.row{display:flex;gap:10px;align-items:center}
+.num{width:100%;min-width:0;font:500 16px var(--f-mono);padding:9px 11px;background:var(--surface-2);color:var(--ink);border:1px solid var(--line);border-radius:7px}
+.num-u{position:relative;flex:0 0 140px}
+.num-u .u{position:absolute;right:11px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:13px;pointer-events:none}
+.num-u .num{padding-right:38px}
+input[type=range]{flex:1;min-width:0;accent-color:var(--accent)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.seg button{flex:1 1 auto;min-width:0;display:block;text-align:center;padding:8px 10px;border:1px solid var(--line);border-radius:7px;background:var(--surface-2);color:var(--ink);cursor:pointer;font:400 14px/1.25 var(--f-text);touch-action:manipulation}
+.seg small{display:block;color:var(--muted);font:400 11.5px var(--f-mono);margin-top:1px}
+.seg button[aria-checked=true]{background:var(--accent-soft);border-color:var(--accent);font-weight:600}
+.seg button[aria-checked=true] small{color:var(--ink)}
+select.num{font-family:var(--f-text);font-size:14px}
+.step{display:flex;gap:6px}
+.step button{width:40px;flex:none;border:1px solid var(--line);border-radius:7px;background:var(--surface-2);color:var(--ink);font:500 18px var(--f-mono);cursor:pointer}
+.step .num{text-align:center}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:20px}
+@media (max-width:560px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.metric{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 14px 12px;min-width:0}
+.metric .k{color:var(--muted);font-size:12.5px;line-height:1.3;min-height:2.6em}
+.metric .v{font:600 30px/1.1 var(--f-display);letter-spacing:-.02em;margin-top:6px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.metric .v small{font:400 13px var(--f-text);color:var(--muted);margin-left:3px;letter-spacing:0}
+.metric.lead{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.metric.lead .k,.metric.lead .v small{color:inherit;opacity:.8}
+.blocks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:20px}
+@media (max-width:560px){.blocks{grid-template-columns:minmax(0,1fr)}}
+.blocks .panel{padding:16px}
+dl{margin:0;display:grid;gap:0}
+dl div{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--line);align-items:baseline}
+dl div:first-child{border-top:0}
+dt{color:var(--muted);font-size:14px}
+dd{margin:0;font:500 15px var(--f-mono);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+dd small{color:var(--muted);font:400 12px var(--f-text);margin-left:3px}
+.bar{display:flex;height:34px;border-radius:7px;overflow:hidden;background:var(--c-rest);margin:6px 0 12px}
+.bar i{display:block;min-width:2px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--muted)}
+.legend b{color:var(--ink);font:500 13px var(--f-mono)}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:4px}
+.btn{font:500 14px var(--f-text);padding:10px 16px;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);cursor:pointer}
+.btn.ghost{background:transparent;color:var(--accent)}
+.note{color:var(--muted);font-size:13px;margin:14px 0 0}
+.chip{display:inline-block;padding:3px 10px;border-radius:999px;font-weight:600;font-size:13px}
+.chip.ok{background:var(--ok-soft);color:var(--ok)}.chip.warn{background:var(--warn-soft);color:var(--warn)}.chip.bad{background:var(--bad-soft);color:var(--bad)}
+.gauge{position:relative;height:78px;margin:14px 0 6px}
+.gauge .track{position:absolute;left:0;right:0;top:34px;height:12px;border-radius:6px;background:var(--surface-2);border:1px solid var(--line)}
+.gauge .band{position:absolute;top:34px;height:12px;background:var(--ok-soft);border:1px solid var(--ok);border-radius:6px}
+.gauge .mk{position:absolute;top:22px;width:3px;height:36px;border-radius:2px;background:var(--ink);transform:translateX(-1.5px)}
+.gauge .tk{position:absolute;top:30px;width:2px;height:20px;background:var(--muted);transform:translateX(-1px)}
+.gauge .lb{position:absolute;font:500 12px var(--f-mono);white-space:nowrap;transform:translateX(-50%)}
+.gauge .lb.top{top:0}.gauge .lb.bot{top:60px;color:var(--muted)}
+.qr-note{display:none}
+#d-qr{width:80%;margin:2px 10% 0}
+.ticks{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px}
+.ticks button{background:none;border:0;padding:3px 0;color:var(--muted);font:400 12px/1.25 var(--f-text);text-align:center;cursor:pointer;min-width:0;touch-action:manipulation}
+.ticks button small{display:block;font:400 11px var(--f-mono);margin-top:1px}
+.ticks button[aria-current=true]{color:var(--ink);font-weight:600}
+.saved{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.saved .it{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--surface-2)}
+.saved .it button{font:500 13px var(--f-text);padding:5px 11px;border:0;background:none;color:var(--ink);cursor:pointer}
+.saved .it button+button{border-left:1px solid var(--line);color:var(--muted);padding:5px 9px}
+.savebar{display:flex;gap:8px;margin-top:6px}
+.savebar .num{font:400 14px var(--f-text)}
+.about p{max-width:68ch;margin:0 0 12px}
+.about ul{max-width:68ch;padding-left:20px;margin:0 0 12px}
+.about h3{font:600 17px var(--f-display);margin:22px 0 8px}
+code{font:13px var(--f-mono);background:var(--surface-2);padding:1px 5px;border-radius:4px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:no-preference){.bar i{transition:width .2s}.gauge .mk,.gauge .band,.gauge .tk{transition:left .2s,width .2s}}
+</style>
+
+<div class="wrap">
+<header>
+  <div class="brand">Calm<span>elec</span></div>
+  <div class="tag">Calcul de motorisation électrique pour avion RC</div>
+  <button type="button" class="themebtn" id="theme" aria-pressed="false" aria-label="Mode sombre">
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="i-moon"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></g><g class="i-sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></g></svg>
+    <span id="theme-t">Sombre</span>
+  </button>
+</header>
+<nav role="tablist" aria-label="Écrans">
+  <a role="tab" id="t-dim" href="#dimensionner">Dimensionner</a>
+  <a role="tab" id="t-ana" href="#analyse">Analyser une config</a>
+  <a role="tab" id="t-abo" href="#apropos">À propos</a>
+</nav>
+
+<main>
+<!-- ÉCRAN 1 -->
+<section id="p-dim" hidden>
+ <div class="cols">
+  <div>
+   <h2>Données</h2>
+   <div class="panel">
+    <div class="field"><label for="d-P">Poids en vol</label>
+      <div class="row"><input type="range" id="d-Pr" min="100" max="10000" step="50" aria-label="Poids en vol, curseur"><div class="num-u"><input class="num" id="d-P" type="number" min="50" max="30000" step="10" inputmode="decimal"><span class="u">g</span></div></div></div>
+    <div class="field"><div class="lbl">Rapport poids/puissance</div><div class="seg g3" id="d-R"></div></div>
+    <div class="field"><div class="lbl">Type de moteur</div><div class="seg" id="d-mot"></div></div>
+    <div class="field"><div class="lbl"><label for="d-qr">Qualité du moteur</label><span class="hint" id="d-qv" aria-live="polite"></span></div>
+      <input type="range" id="d-qr" min="0" max="4" step="1" aria-label="Qualité du moteur, de basse à excellente">
+      <div class="ticks" id="d-qt"></div></div>
+    <div class="field"><label for="d-N">Nombre de moteurs</label><div class="step"><button type="button" data-st="d.N" data-d="-1" aria-label="Un moteur de moins">−</button><input class="num" id="d-N" type="number" min="1" max="8" step="1"><button type="button" data-st="d.N" data-d="1" aria-label="Un moteur de plus">+</button></div></div>
+    <div class="field"><div class="lbl">Type d'accu</div><div class="seg" id="d-acc"></div></div>
+    <div class="field"><label for="d-S">Éléments en série <span class="hint" id="d-volt"></span></label><div class="step"><button type="button" data-st="d.S" data-d="-1" aria-label="Un élément de moins">−</button><input class="num" id="d-S" type="number" min="1" max="30" step="1"><button type="button" data-st="d.S" data-d="1" aria-label="Un élément de plus">+</button></div></div>
+    <div class="field"><div class="lbl">Choix de l'accu</div><div class="seg" id="d-cm"></div></div>
+    <div id="d-custom" hidden>
+      <div class="field"><label for="d-cap">Capacité de l'accu <span class="hint" id="d-capnote"></span></label><div class="num-u"><input class="num" id="d-cap" type="number" min="100" max="50000" step="50" inputmode="decimal"><span class="u">mAh</span></div></div>
+      <div class="field"><label for="d-cmax">Décharge maximale <span class="hint">taux C de l'accu</span></label><div class="num-u"><input class="num" id="d-cmax" type="number" min="1" max="150" step="1" inputmode="decimal"><span class="u">C</span></div></div>
+    </div>
+    <div class="field"><div class="lbl">Répartition traction / vitesse</div><div class="seg g3" id="d-rep"></div></div>
+   </div>
+   <div class="saved-wrap"><div class="savebar"><input class="num" id="sv1-name" placeholder="Nom de la config" maxlength="30" aria-label="Nom de la config à enregistrer"><button class="btn ghost" type="button" id="sv1-btn">Enregistrer</button></div><div class="saved" id="sv1-list"></div></div>
+  </div>
+  <div>
+   <h2>Résultats</h2>
+   <div class="metrics">
+     <div class="metric lead"><div class="k">Puissance maxi admissible</div><div class="v" id="r-Pw">–<small>W</small></div></div>
+     <div class="metric"><div class="k">Intensité maxi par moteur</div><div class="v" id="r-I">–<small>A</small></div></div>
+     <div class="metric"><div class="k">Autonomie approximative</div><div class="v" id="r-aut">–<small>min</small></div></div>
+     <div class="metric"><div class="k">Poids total motorisation</div><div class="v" id="r-Wt">–<small>g</small></div></div>
+   </div>
+   <div class="panel" style="margin-bottom:12px">
+     <h2>Répartition du poids en vol</h2>
+     <div class="bar" id="w-bar" role="img" aria-label="Répartition du poids entre accu, moteurs et reste de l'avion"></div>
+     <div class="legend" id="w-leg"></div>
+   </div>
+   <div class="blocks">
+     <div class="panel"><h2>Moteur</h2><dl>
+       <div><dt>Puissance maxi admissible</dt><dd id="m-P"></dd></div>
+       <div><dt>Intensité maxi admissible</dt><dd id="m-I"></dd></div>
+       <div><dt>Poids approx. du moteur</dt><dd id="m-W"></dd></div>
+       <div><dt>Kv approx. à l'hélice</dt><dd id="m-Kv"></dd></div></dl></div>
+     <div class="panel"><h2>Accu</h2><dl>
+       <div><dt>Puissance en continu</dt><dd id="k-P"></dd></div>
+       <div><dt>Poids approximatif</dt><dd id="k-W"></dd></div>
+       <div><dt>Capacité approximative</dt><dd id="k-C"></dd></div>
+       <div><dt>Décharge minimale</dt><dd id="k-D"></dd></div>
+       <div id="k-x1" hidden><dt>Courant maxi de l'accu</dt><dd id="k-Imax"></dd></div>
+       <div id="k-x2" hidden><dt>Verdict</dt><dd id="k-ok"></dd></div></dl></div>
+     <div class="panel"><h2>Ensemble</h2><dl>
+       <div><dt>Contrôleur minimum</dt><dd id="e-ctl"></dd></div>
+       <div><dt>Poids total motorisation</dt><dd id="e-W"></dd></div>
+       <div><dt>Autonomie approximative</dt><dd id="e-aut"></dd></div></dl></div>
+     <div class="panel"><h2>Hélice</h2><dl>
+       <div><dt>Diamètre</dt><dd id="h-D"></dd></div>
+       <div><dt>Pas</dt><dd id="h-p"></dd></div>
+       <div><dt>Régime approx.</dt><dd id="h-rpm"></dd></div></dl></div>
+   </div>
+   <div class="actions"><button class="btn" type="button" id="to-ana">Analyser cette config →</button></div>
+   <p class="note">Valeurs approximatives, issues de données expérimentales. À prendre avec les précautions d'usage.</p>
+  </div>
+ </div>
+</section>
+
+<!-- ÉCRAN 2 -->
+<section id="p-ana" hidden>
+ <div class="cols">
+  <div>
+   <h2>Données</h2>
+   <div class="panel">
+    <div class="field"><div class="lbl">Type de profil</div><div class="seg" id="a-prof"></div></div>
+    <div class="field"><div class="lbl">Type d'accu</div><div class="seg" id="a-acc"></div></div>
+    <div class="field"><label for="a-S">Éléments en série <span class="hint" id="a-volt"></span></label><div class="step"><button type="button" data-st="a.S" data-d="-1" aria-label="Un élément de moins">−</button><input class="num" id="a-S" type="number" min="1" max="30" step="1"><button type="button" data-st="a.S" data-d="1" aria-label="Un élément de plus">+</button></div></div>
+    <div class="field"><label for="a-I">Consommation</label><div class="num-u"><input class="num" id="a-I" type="number" min="0.1" step="0.5" inputmode="decimal"><span class="u">A</span></div></div>
+    <div class="field"><label for="a-Kv">Kv du moteur <span class="hint">tr/min/V</span></label><div class="num-u"><input class="num" id="a-Kv" type="number" min="50" step="10" inputmode="decimal"><span class="u">Kv</span></div></div>
+    <div class="field"><label for="a-eta">Rendement du moteur</label><select class="num" id="a-eta"></select></div>
+    <div class="field"><div class="lbl">Ratio d'hélice <span class="hint">pas / diamètre</span></div><div class="seg" id="a-ratio"></div></div>
+    <div class="field"><label for="a-Sw">Surface alaire</label><div class="num-u"><input class="num" id="a-Sw" type="number" min="1" step="1" inputmode="decimal"><span class="u">dm²</span></div></div>
+    <div class="field"><label for="a-P">Poids en vol</label><div class="num-u"><input class="num" id="a-P" type="number" min="50" step="10" inputmode="decimal"><span class="u">g</span></div></div>
+   </div>
+   <div class="saved-wrap"><div class="savebar"><input class="num" id="sv2-name" placeholder="Nom de la config" maxlength="30" aria-label="Nom de la config à enregistrer"><button class="btn ghost" type="button" id="sv2-btn">Enregistrer</button></div><div class="saved" id="sv2-list"></div></div>
+  </div>
+  <div>
+   <h2>Résultats</h2>
+   <div class="metrics">
+     <div class="metric lead"><div class="k">Traction statique</div><div class="v" id="s-trac">–<small>g</small></div></div>
+     <div class="metric"><div class="k">Pitch Speed</div><div class="v" id="s-pk">–<small>km/h</small></div></div>
+     <div class="metric"><div class="k">Vitesse de décrochage</div><div class="v" id="s-stall">–<small>km/h</small></div></div>
+     <div class="metric"><div class="k">Puissance absorbée</div><div class="v" id="s-pabs">–<small>W</small></div></div>
+   </div>
+   <div class="panel" style="margin-bottom:12px">
+     <h2>Pitch Speed face à la plage idéale</h2>
+     <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="chip" id="g-chip"></span><span class="hint" id="g-txt" style="color:var(--muted);font-size:13px"></span></div>
+     <div class="gauge" id="gauge" role="img" aria-label="Position du Pitch Speed par rapport à la plage idéale"></div>
+     <p class="note" style="margin-top:0">Pitch Speed : vitesse de la veine d'air derrière l'hélice. Idéalement entre 2,5 et 3 fois la vitesse de décrochage. En dessous du mini, il faut voler à fond tout le temps ; au-dessus du maxi, c'est du gaspillage d'énergie, sauf pour les racers.</p>
+   </div>
+   <div class="blocks">
+     <div class="panel"><h2>Hélice</h2><dl>
+       <div><dt>Régime hélice</dt><dd id="b-rpm"></dd></div>
+       <div><dt>Diamètre idéal</dt><dd id="b-D"></dd></div>
+       <div><dt>Pas idéal</dt><dd id="b-p"></dd></div></dl></div>
+     <div class="panel"><h2>Vitesses</h2><dl>
+       <div><dt>Pitch Speed</dt><dd id="b-pk"></dd></div>
+       <div><dt>Pitch Speed</dt><dd id="b-pm"></dd></div>
+       <div><dt>Pitch Speed mini</dt><dd id="b-min"></dd></div>
+       <div><dt>Pitch Speed maxi</dt><dd id="b-max"></dd></div></dl></div>
+     <div class="panel"><h2>Aile</h2><dl>
+       <div><dt>Charge alaire</dt><dd id="b-ch"></dd></div>
+       <div><dt>Décrochage</dt><dd id="b-st"></dd></div></dl></div>
+     <div class="panel"><h2>Puissance</h2><dl>
+       <div><dt>Absorbée</dt><dd id="b-pw"></dd></div>
+       <div><dt>Traction statique</dt><dd id="b-tr"></dd></div></dl></div>
+   </div>
+  </div>
+ </div>
+</section>
+
+<!-- À PROPOS -->
+<section id="p-abo" class="about" hidden>
+ <div class="panel">
+  <h3 style="margin-top:0">D'où viennent les calculs</h3>
+  <p>Cette page reprend les deux écrans de <strong>Calmelec</strong> (« CALcul de Motorisation ELECtrique »), version 1.0 Beta 0.1 de 2005, de Lolo31 et La Papaye Volante. Les formules ont été reconstruites à partir du code du programme d'origine et reproduisent ses calculs, y compris les arrondis (Kv tronqué à l'entier, un chiffre après la virgule pour les diamètres et pas).</p>
+  <h3>Principe de l'écran « Dimensionner »</h3>
+  <ul>
+    <li>Puissance = poids en vol × rapport W/kg, répartie sur les moteurs.</li>
+    <li>L'accu est dimensionné sur cette puissance. LiPo (valeurs du logiciel d'origine) : 1,0 g/W, 3,32 V par élément en charge. Li-Ion (estimation, absente de l'original) : 1,6 g/W, 3,3 V par élément.</li>
+    <li>Avec « Je choisis », vous saisissez la capacité et le taux C : la masse de l'accu vaut alors éléments × capacité ÷ capacité par gramme (LiPo 41,5 mAh/g, Li-Ion 55 mAh/g, valeurs reprises du calcul d'origine), et la page indique si l'accu tient la décharge demandée. Ce mode est un ajout, absent du logiciel d'origine.</li>
+    <li>Le Kv, le régime et l'hélice en découlent selon le rendement et la répartition traction/vitesse choisis.</li>
+  </ul>
+  <h3>Principe de l'écran « Analyser une config »</h3>
+  <ul>
+    <li>Le régime vaut 1,035 × Kv × tension × rendement.</li>
+    <li>La traction statique et le Pitch Speed suivent des lois en puissance (courant, rendement, Kv, ratio d'hélice).</li>
+    <li>Le Pitch Speed conseillé est de 2,5 à 3 fois la vitesse de décrochage, qui dépend du poids, de la surface alaire et du profil.</li>
+  </ul>
+  <h3>À savoir</h3>
+  <ul>
+    <li>Ce sont des approximations : les auteurs déclinent toute responsabilité sur l'usage de ces informations.</li>
+    <li>Avec plusieurs moteurs, le programme d'origine divise le poids de chaque moteur par le nombre de moteurs en plus de la répartition de puissance, et multiplie la décharge minimale par le nombre de moteurs alors que le courant est déjà total. Ces comportements sont conservés tels quels pour rester équivalent ; ils n'ont aucun effet avec un seul moteur.</li>
+    <li>Les diamètres et pas sont en pouces (le cm est indiqué à côté).</li>
+    <li>Le logiciel d'origine interdit toute utilisation commerciale sans accord écrit des auteurs.</li>
+  </ul>
+  <p style="color:var(--muted);font-size:13px">Sites cités par le logiciel d'origine : papaya.modelisme.com, 31lolo31.free.fr, standschub.de.</p>
+ </div>
+</section>
+</main>
+</div>
+
+<script>
+(function(){
+'use strict';
+/* ---------- données du logiciel d'origine ---------- */
+var RATIOS=[{t:'Mou',s:'100 W/kg'},{t:'Tranquille',s:'130 W/kg'},{t:'Trainer',s:'150 W/kg'},{t:'Puissant',s:'180 W/kg'},{t:'Sport',s:'200 W/kg'},{t:'Violent',s:'230 W/kg'}], RV=[100,130,150,180,200,230];
+var MOT=[{t:'Brushless',s:'0,5 g/W'},{t:'Brushed',s:'1,0 g/W'}], MV=[0.5,1.0];
+var QUAL=[{t:'Basse',s:'70 %'},{t:'Moyenne',s:'75 %'},{t:'Correcte',s:'80 %'},{t:'Haute',s:'85 %'},{t:'Excellente',s:'90 %'}], QV=[0.70,0.75,0.80,0.85,0.90];
+var ACC=[{t:'LiPo'},{t:'Li-Ion'}], AV=[{A:1.0,V:3.32,E:41.5},{A:1.6,V:3.3,E:55}]; /* LiPo : valeurs du logiciel d'origine ; Li-Ion : estimation (accu moins nerveux, plus énergétique) */
+var REP=[{t:'Très coupleux'},{t:'Coupleux'},{t:'Homogène'},{t:'Rapide'},{t:'Très rapide'}], RPV=[0.81,0.9,1.0,1.12,1.25];
+var PROF=[{t:'Biconvexe'},{t:'Convexe'}], PV=[0.9,1.0];
+var ETAS=[{v:65,t:'65 : brushed ferrite classique'},{v:75,t:'75 : brushed ferrite haut de gamme'},{v:75,t:'75 : brushless très bas de gamme'},{v:80,t:'80 : brushless standard'},{v:85,t:'85 : brushless haut de gamme'},{v:90,t:'90 : brushless très haut de gamme'}];
+var RAT=[{t:'3D',s:'0,4'},{t:'Couple',s:'0,5'},{t:'Bon rendement',s:'0,7'},{t:'Vitesse',s:'1'}], RATV=[0.4,0.5,0.7,1];
+
+var st={d:{P:1000,R:2,mot:0,q:2,N:1,acc:0,S:3,rep:2,cm:0,cap:0,cmax:20},
+        a:{prof:1,acc:0,S:3,I:15,Kv:1200,eta:3,ratio:2,Sw:20,P:1000}};
+
+/* ---------- calculs (reconstruits du code d'origine) ---------- */
+function calc1(d){
+  var A=AV[d.acc],P=d.P,N=d.N,S=d.S,eta=QV[d.q],k=RPV[d.rep],m=MV[d.mot];
+  var Pw=P*RV[d.R]/1000, Pm=Pw/N, Vp=S*A.V, I=Pm/Vp, Wm=Pm*m/N;
+  var Kv=Math.trunc(9600*k/(Vp*eta));
+  var Itot=Pw/Vp, Wauto=A.A*Pw, autoCap=Wauto/S*A.E;
+  var custom=d.cm===1&&d.cap>0, cap=custom?d.cap:autoCap, Wacc=custom?S*d.cap/A.E:Wauto;
+  var C=Itot*N*10/(cap*0.001)*0.1;
+  var aut=cap*0.6/Itot*0.1;
+  var Wtot=Wm*N+Wacc;
+  var rpm=Kv*Vp*eta*1.035;
+  var D=Math.pow(Math.pow(1000,3)*Pm*eta*248832/(Math.pow(rpm,3)*0.84),0.2);
+  var Imax=d.cmax*cap/1000;
+  return {custom:custom,autoCap:autoCap,Imax:Imax,cmax:d.cmax,cell:cap/A.E,Pw:Pw,Pm:Pm,I:I,Wm:Wm,Kv:Kv,Itot:Itot,Wacc:Wacc,cap:cap,C:C,aut:aut,Wtot:Wtot,rpm:rpm,D:D,pas:0.7*D,Wmot:Wm*N,P:P,Vp:Vp};
+}
+function calc2(a){
+  var V=AV[a.acc].V, K=PV[a.prof], eta=ETAS[a.eta].v, R=RATV[a.ratio], S=a.S, I=a.I, Kv=a.Kv, W=a.P, Sw=a.Sw;
+  var SV=S*V, mph=0.0442248295187186*Math.pow(eta,0.6)*Math.pow(I,0.2)*Math.pow(Kv,0.4)*Math.pow(R,0.8)*Math.pow(SV,0.6);
+  var D=4512.12151433276*Math.pow(I,0.2)/(Math.pow(eta,0.4)*Math.pow(Kv,0.6)*Math.pow(R,0.2)*Math.pow(SV,0.4));
+  var stall=4.56033146758038*Math.sqrt(W/(K*Sw));
+  return {rpm:0.01035*eta*Kv*SV, pabs:I*SV, D:D, pas:D*R,
+    trac:64.4850160123219*Math.pow(eta,0.4)*Math.pow(I,0.8)*Math.pow(SV,0.4)/(Math.pow(Kv,0.4)*Math.pow(R,0.8)),
+    mph:mph, kmh:mph*1.609344, charge:W/Sw, stall:stall, min:stall*2.5, max:stall*3, V:V};
+}
+
+/* ---------- utilitaires ---------- */
+function $(s){return document.querySelector(s)}
+var nfc={};function nf(x,d){if(!isFinite(x))return '–';d=d||0;var k=d;nfc[k]=nfc[k]||new Intl.NumberFormat('fr-FR',{minimumFractionDigits:d,maximumFractionDigits:d});return nfc[k].format(x)}
+function u(x,d,unit){return isFinite(x)?nf(x,d)+'<small>'+unit+'</small>':'–'}
+function set(id,html){var e=document.getElementById(id);if(e)e.innerHTML=html}
+function inch(x){return isFinite(x)?nf(x,1)+'<small>po · '+nf(x*2.54,1)+' cm</small>':'–'}
+function clamp(v,lo,hi){return Math.min(hi,Math.max(lo,v))}
+function path(p){var a=p.split('.');return [st[a[0]],a[1]]}
+
+/* ---------- construction des champs ---------- */
+function seg(id,opts,key){
+  var box=document.getElementById(id),p=path(key);
+  box.setAttribute('role','radiogroup');
+  box.innerHTML=opts.map(function(o,i){
+    return '<button type="button" role="radio" aria-checked="false" data-v="'+i+'">'+o.t+(o.s?'<small>'+o.s+'</small>':'')+'</button>'}).join('');
+  box.addEventListener('click',function(e){var b=e.target.closest('button[data-v]');if(!b)return;p[0][p[1]]=+b.dataset.v;render()});
+}
+function sync(){ // état -> champs
+  [['d-R','d.R'],['d-mot','d.mot'],['d-acc','d.acc'],['d-cm','d.cm'],['d-rep','d.rep'],['a-prof','a.prof'],['a-acc','a.acc'],['a-ratio','a.ratio']].forEach(function(x){
+    var p=path(x[1]),cur=p[0][p[1]];
+    document.querySelectorAll('#'+x[0]+' button[data-v]').forEach(function(b){b.setAttribute('aria-checked',(+b.dataset.v===cur)?'true':'false')})});
+  [['d-P','d.P'],['d-N','d.N'],['d-S','d.S'],['d-cap','d.cap'],['d-cmax','d.cmax'],['a-S','a.S'],['a-I','a.I'],['a-Kv','a.Kv'],['a-Sw','a.Sw'],['a-P','a.P']].forEach(function(x){
+    var p=path(x[1]),el=document.getElementById(x[0]);if(document.activeElement!==el)el.value=p[0][p[1]]});
+  document.getElementById('d-Pr').value=st.d.P;
+  document.getElementById('a-eta').value=st.a.eta;
+  document.getElementById('d-qr').value=st.d.q;
+  document.getElementById('d-custom').hidden=st.d.cm!==1;
+  set('d-qv',QUAL[st.d.q].t+' · '+QUAL[st.d.q].s);
+  document.querySelectorAll('#d-qt button').forEach(function(b){b.setAttribute('aria-current',(+b.dataset.v===st.d.q)?'true':'false')});
+}
+var LIM={'d.cap':[100,50000],'d.cmax':[1,150],'d.P':[50,30000],'d.N':[1,8],'d.S':[1,30],'a.S':[1,30],'a.I':[0.1,500],'a.Kv':[50,30000],'a.Sw':[1,1000],'a.P':[50,30000]};
+function bindNum(id,key){
+  var el=document.getElementById(id),p=path(key);
+  el.addEventListener('input',function(){var v=parseFloat(el.value);if(isFinite(v)&&v>=LIM[key][0]&&v<=LIM[key][1]){p[0][p[1]]=v;render(true)}else{renderInvalid()}});
+  el.addEventListener('blur',function(){var v=parseFloat(el.value);v=isFinite(v)?clamp(v,LIM[key][0],LIM[key][1]):p[0][p[1]];p[0][p[1]]=v;el.value=v;render()});
+}
+
+/* ---------- affichage ---------- */
+var fresh1=null,fresh2=null;
+function render(keepFocus){
+  if(!keepFocus)sync(); else document.getElementById('d-Pr').value=st.d.P;
+  var A=AV[st.d.acc];set('d-volt','tension de calcul '+nf(A.V,2)+' V / élément → '+nf(st.d.S*A.V,1)+' V');
+  var a2=AV[st.a.acc];set('a-volt',nf(st.a.S*AV[st.a.acc].V,1)+' V en charge');
+  if(st.d.cm===1&&!(st.d.cap>0)){st.d.cap=Math.max(100,Math.round(calc1(Object.assign({},st.d,{cm:0})).autoCap/50)*50);document.getElementById('d-cap').value=st.d.cap}
+  if(st.d.cm===0)st.d.cap=0;
+  var r=calc1(st.d);fresh1=r;
+  set('r-Pw',u(r.Pw,0,'W'));set('r-I',u(r.I,0,'A'));set('r-aut',u(r.aut,1,'min'));set('r-Wt',u(r.Wtot,0,'g'));
+  set('m-P',u(r.Pm,0,'W'));set('m-I',u(r.I,0,'A'));set('m-W',u(r.Wm,0,'g'));set('m-Kv',nf(r.Kv,0)+'<small>tr/min/V</small>');
+  set('k-P',u(r.Pw,0,'W'));set('k-W',u(r.Wacc,0,'g'));set('k-C',u(r.cap,0,'mAh'));set('k-D',u(r.C,1,'C'));
+  document.getElementById('k-x1').hidden=document.getElementById('k-x2').hidden=!r.custom;
+  if(r.custom){set('k-Imax',u(r.Imax,0,'A'));var ok=r.C<=r.cmax;set('k-ok','<span class="chip '+(ok?'ok':'bad')+'">'+(ok?'Suffisant':'Trop faible')+'</span>');
+    set('d-capnote','≈ '+nf(r.cell,0)+' g par élément, '+nf(r.Wacc,0)+' g l\'accu')}
+  set('e-ctl',u(r.Itot,0,'A'));set('e-W',u(r.Wtot,0,'g'));set('e-aut',u(r.aut,1,'min'));
+  set('h-D',inch(r.D));set('h-p',inch(r.pas));set('h-rpm',u(r.rpm,0,'tr/min'));
+  weightBar(r);
+  var b=calc2(st.a);fresh2=b;
+  set('s-trac',u(b.trac,0,'g'));set('s-pk',u(b.kmh,1,'km/h'));set('s-stall',u(b.stall,1,'km/h'));set('s-pabs',u(b.pabs,0,'W'));
+  set('b-rpm',u(b.rpm,0,'tr/min'));set('b-D',inch(b.D));set('b-p',inch(b.pas));
+  set('b-pk',u(b.kmh,1,'km/h'));set('b-pm',u(b.mph,1,'mph'));set('b-min',u(b.min,1,'km/h'));set('b-max',u(b.max,1,'km/h'));
+  set('b-ch',u(b.charge,0,'g/dm²'));set('b-st',u(b.stall,1,'km/h'));set('b-pw',u(b.pabs,0,'W'));set('b-tr',u(b.trac,0,'g'));
+  gauge(b);
+}
+function renderInvalid(){}
+function weightBar(r){
+  var P=r.P,acc=r.Wacc,mot=r.Wmot,rest=Math.max(P-acc-mot,0),tot=Math.max(P,acc+mot);
+  var seg=[['Accu',acc,'var(--c-batt)'],['Moteurs',mot,'var(--c-motor)'],['Reste de l\'avion',rest,'var(--c-rest)']];
+  $('#w-bar').innerHTML=seg.map(function(s){return '<i style="width:'+(s[1]/tot*100)+'%;background:'+s[2]+'"></i>'}).join('');
+  $('#w-leg').innerHTML=seg.map(function(s){return '<span><span class="sw" style="background:'+s[2]+'"></span>'+s[0]+' <b>'+nf(s[1],0)+' g · '+nf(s[1]/tot*100,0)+' %</b></span>'}).join('');
+}
+function gauge(b){
+  var top=Math.max(b.max*1.3,b.kmh*1.12,10);
+  function pc(x){return clamp(x/top*100,0,100)}
+  var h='<div class="track"></div><div class="band" style="left:'+pc(b.min)+'%;width:'+(pc(b.max)-pc(b.min))+'%"></div>'+
+   '<div class="tk" style="left:'+pc(b.stall)+'%"></div><div class="mk" style="left:'+pc(b.kmh)+'%"></div>'+
+   '<div class="lb bot" style="left:'+clamp(pc(b.stall),6,94)+'%">décrochage '+nf(b.stall,0)+'</div>'+
+   '<div class="lb top" style="left:'+clamp(pc(b.kmh),8,92)+'%">'+nf(b.kmh,0)+' km/h</div>'+
+   '<div class="lb bot" style="left:'+clamp((pc(b.min)+pc(b.max))/2,10,90)+'%;color:var(--ok)">plage idéale '+nf(b.min,0)+' à '+nf(b.max,0)+'</div>';
+  $('#gauge').innerHTML=h;
+  // éviter le chevauchement des deux libellés du bas
+  var lbs=document.querySelectorAll('#gauge .lb.bot');
+  if(lbs.length===2&&Math.abs(pc(b.stall)-(pc(b.min)+pc(b.max))/2)<24){lbs[0].style.top='76px';$('#gauge').style.height='96px'}else $('#gauge').style.height='78px';
+  var chip=$('#g-chip'),txt=$('#g-txt');
+  if(b.kmh<b.min){chip.className='chip bad';chip.textContent='Sous le mini';txt.textContent='Il faudra voler à fond tout le temps.'}
+  else if(b.kmh>b.max){chip.className='chip warn';chip.textContent='Au-dessus du maxi';txt.textContent='Énergie gaspillée, sauf pour un racer.'}
+  else{chip.className='chip ok';chip.textContent='Dans la plage idéale';txt.textContent='Entre '+nf(b.min,0)+' et '+nf(b.max,0)+' km/h.'}
+}
+
+/* ---------- configs enregistrées (par navigateur) ---------- */
+var mem={};
+function load(k){try{var v=localStorage.getItem(k);if(v)return JSON.parse(v)}catch(e){}return mem[k]||[]}
+function save(k,v){mem[k]=v;try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function savedUI(n,key,stKey){
+  var list=$('#sv'+n+'-list');
+  function draw(){
+    var arr=load(key);
+    list.innerHTML=arr.length?arr.map(function(c,i){return '<span class="it"><button type="button" data-l="'+i+'">'+c.name.replace(/[<>&]/g,'')+'</button><button type="button" data-x="'+i+'" aria-label="Supprimer '+c.name.replace(/[<>&"]/g,'')+'">×</button></span>'}).join(''):'<span class="hint" style="color:var(--muted);font-size:13px">Aucune config enregistrée sur cet appareil.</span>';
+  }
+  $('#sv'+n+'-btn').addEventListener('click',function(){
+    var inp=$('#sv'+n+'-name'),name=inp.value.trim()||('Config '+(load(key).length+1));
+    var arr=load(key);arr.push({name:name.slice(0,30),v:JSON.parse(JSON.stringify(st[stKey]))});save(key,arr);inp.value='';draw();
+  });
+  list.addEventListener('click',function(e){
+    var b=e.target.closest('button');if(!b)return;var arr=load(key);
+    if(b.dataset.l!=null){st[stKey]=Object.assign({},st[stKey],arr[+b.dataset.l].v);if(!(st[stKey].acc in AV))st[stKey].acc=0;render()}
+    if(b.dataset.x!=null){arr.splice(+b.dataset.x,1);save(key,arr);draw()}
+  });
+  draw();
+}
+
+/* ---------- navigation ---------- */
+var TABS={dimensionner:['t-dim','p-dim'],analyse:['t-ana','p-ana'],apropos:['t-abo','p-abo']};
+function route(){
+  var h=(location.hash||'#dimensionner').slice(1);if(!TABS[h])h='dimensionner';
+  Object.keys(TABS).forEach(function(k){
+    var on=k===h;document.getElementById(TABS[k][0]).setAttribute('aria-selected',on);document.getElementById(TABS[k][1]).hidden=!on});
+}
+window.addEventListener('hashchange',route);
+
+/* ---------- init ---------- */
+seg('d-R',RATIOS,'d.R');seg('d-mot',MOT,'d.mot');seg('d-acc',ACC,'d.acc');seg('d-cm',[{t:'Automatique',s:'selon la puissance'},{t:'Je choisis',s:'capacité et taux C'}],'d.cm');seg('d-rep',REP,'d.rep');
+seg('a-prof',PROF,'a.prof');seg('a-acc',ACC,'a.acc');seg('a-ratio',RAT,'a.ratio');
+document.getElementById('a-eta').innerHTML=ETAS.map(function(o,i){return '<option value="'+i+'">'+o.t+'</option>'}).join('');
+document.getElementById('a-eta').addEventListener('change',function(e){st.a.eta=+e.target.value;render()});
+[['d-P','d.P'],['d-N','d.N'],['d-S','d.S'],['d-cap','d.cap'],['d-cmax','d.cmax'],['a-S','a.S'],['a-I','a.I'],['a-Kv','a.Kv'],['a-Sw','a.Sw'],['a-P','a.P']].forEach(function(x){bindNum(x[0],x[1])});
+document.getElementById('d-Pr').addEventListener('input',function(e){st.d.P=+e.target.value;render()});
+document.getElementById('d-qt').innerHTML=QUAL.map(function(o,i){return '<button type="button" data-v="'+i+'">'+o.t+'<small>'+o.s+'</small></button>'}).join('');
+document.getElementById('d-qt').addEventListener('click',function(e){var b=e.target.closest('button[data-v]');if(b){st.d.q=+b.dataset.v;render()}});
+document.getElementById('d-qr').addEventListener('input',function(e){st.d.q=+e.target.value;render()});
+document.addEventListener('click',function(e){
+  var b=e.target.closest('[data-st]');if(!b)return;var key=b.dataset.st,p=path(key);
+  p[0][p[1]]=clamp(Math.round(p[0][p[1]]+(+b.dataset.d)),LIM[key][0],LIM[key][1]);render();
+});
+$('#to-ana').addEventListener('click',function(){
+  var r=fresh1,d=st.d,etaIdx=d.mot===0?[2,2,3,4,5][d.q]:[0,1,1,1,1][d.q];
+  st.a=Object.assign({},st.a,{acc:d.acc,S:d.S,I:Math.round(r.I*10)/10,Kv:r.Kv,P:d.P,eta:etaIdx,ratio:[0,1,2,3,3][d.rep]});
+  render();location.hash='#analyse';
+});
+savedUI(1,'calmelec.d','d');savedUI(2,'calmelec.a','a');
+/* ---------- thème clair / sombre ---------- */
+(function(){
+  var root=document.documentElement,btn=$('#theme'),mq=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)');
+  function isDark(){var t=root.getAttribute('data-theme');return t?t==='dark':!!(mq&&mq.matches)}
+  function paint(){var d=isDark();btn.setAttribute('aria-pressed',d?'true':'false');btn.setAttribute('aria-label',d?'Passer en mode clair':'Passer en mode sombre');$('#theme-t').textContent=d?'Clair':'Sombre'}
+  try{var s=localStorage.getItem('calmelec.theme');if(s==='dark'||s==='light')root.setAttribute('data-theme',s)}catch(e){}
+  btn.addEventListener('click',function(){var n=isDark()?'light':'dark';root.setAttribute('data-theme',n);try{localStorage.setItem('calmelec.theme',n)}catch(e){}paint()});
+  if(mq&&mq.addEventListener)mq.addEventListener('change',paint);
+  paint();
+})();
+route();render();
+})();
+</script>
+
+</body>
+</html>
