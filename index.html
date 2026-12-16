@@ -177,6 +177,8 @@ code{font:13px var(--f-mono);background:var(--surface-2);padding:1px 5px;border-
       <div class="field"><label for="d-cmax">Décharge maximale <span class="hint">taux C de l'accu</span></label><div class="num-u"><input class="num" id="d-cmax" type="number" min="1" max="150" step="1" inputmode="decimal"><span class="u">C</span></div></div>
     </div>
     <div class="field"><div class="lbl">Répartition traction / vitesse</div><div class="seg g3" id="d-rep"></div></div>
+    <div class="field"><div class="lbl"><label for="d-sig">Contrainte magnétique du moteur</label><span class="hint" id="d-sigv"></span></div><input type="range" id="d-sig" min="8" max="30" step="1" aria-describedby="d-dimnote"></div>
+    <div class="field"><div class="lbl"><label for="d-ld">Rapport longueur / diamètre du stator</label><span class="hint" id="d-ldv"></span></div><input type="range" id="d-ld" min="0.2" max="1.2" step="0.05" aria-describedby="d-dimnote"><div class="hint" id="d-dimnote" style="font-size:12.5px">Ces deux réglages servent seulement à estimer les dimensions du moteur.</div></div>
    </div>
    <div class="saved-wrap"><div class="savebar"><input class="num" id="sv1-name" placeholder="Nom de la config" maxlength="30" aria-label="Nom de la config à enregistrer"><button class="btn ghost" type="button" id="sv1-btn">Enregistrer</button></div><div class="saved" id="sv1-list"></div></div>
   </div>
@@ -198,7 +200,11 @@ code{font:13px var(--f-mono);background:var(--surface-2);padding:1px 5px;border-
        <div><dt>Puissance maxi admissible</dt><dd id="m-P"></dd></div>
        <div><dt>Intensité maxi admissible</dt><dd id="m-I"></dd></div>
        <div><dt>Poids approx. du moteur</dt><dd id="m-W"></dd></div>
-       <div><dt>Kv approx. à l'hélice</dt><dd id="m-Kv"></dd></div></dl></div>
+       <div><dt>Kv approx. à l'hélice</dt><dd id="m-Kv"></dd></div>
+       <div><dt>Couple à pleine puissance</dt><dd id="m-T"></dd></div>
+       <div><dt>Diamètre du stator, estimé</dt><dd id="m-Dm"></dd></div>
+       <div><dt>Longueur du stator, estimée</dt><dd id="m-Lm"></dd></div>
+       <div><dt>Référence approximative</dt><dd id="m-ref"></dd></div></dl></div>
      <div class="panel"><h2>Accu</h2><dl>
        <div><dt>Puissance en continu</dt><dd id="k-P"></dd></div>
        <div><dt>Poids approximatif</dt><dd id="k-W"></dd></div>
@@ -283,6 +289,7 @@ code{font:13px var(--f-mono);background:var(--surface-2);padding:1px 5px;border-
   <ul>
     <li>Puissance = poids en vol × rapport W/kg, répartie sur les moteurs.</li>
     <li>L'accu est dimensionné sur cette puissance. LiPo (valeurs du logiciel d'origine) : 1,0 g/W, 3,32 V par élément en charge. Li-Ion (estimation, absente de l'original) : 1,6 g/W, 3,3 V par élément.</li>
+    <li>Les dimensions du moteur sont une estimation ajoutée, absente du logiciel d'origine : couple = puissance ÷ vitesse angulaire, puis diamètre D = (couple ÷ (π/2 · contrainte · L/D))^(1/3) et longueur = D × L/D. Avec 15 kPa et L/D = 0,5, c'est un ordre de grandeur, à vérifier sur la fiche d'un moteur réel. La référence « 2312 » se lit diamètre 23 mm, longueur 12 mm.</li>
     <li>Avec « Je choisis », vous saisissez la capacité et le taux C : la masse de l'accu vaut alors éléments × capacité ÷ capacité par gramme (LiPo 41,5 mAh/g, Li-Ion 55 mAh/g, valeurs reprises du calcul d'origine), et la page indique si l'accu tient la décharge demandée. Ce mode est un ajout, absent du logiciel d'origine.</li>
     <li>Le Kv, le régime et l'hélice en découlent selon le rendement et la répartition traction/vitesse choisis.</li>
   </ul>
@@ -318,7 +325,7 @@ var PROF=[{t:'Biconvexe'},{t:'Convexe'}], PV=[0.9,1.0];
 var ETAS=[{v:65,t:'65 : brushed ferrite classique'},{v:75,t:'75 : brushed ferrite haut de gamme'},{v:75,t:'75 : brushless très bas de gamme'},{v:80,t:'80 : brushless standard'},{v:85,t:'85 : brushless haut de gamme'},{v:90,t:'90 : brushless très haut de gamme'}];
 var RAT=[{t:'3D',s:'0,4'},{t:'Couple',s:'0,5'},{t:'Bon rendement',s:'0,7'},{t:'Vitesse',s:'1'}], RATV=[0.4,0.5,0.7,1];
 
-var st={d:{P:1000,R:2,mot:0,q:2,N:1,acc:0,S:3,rep:2,cm:0,cap:0,cmax:20},
+var st={d:{P:1000,R:2,mot:0,q:2,N:1,acc:0,S:3,rep:2,cm:0,cap:0,cmax:20,sig:15,ld:0.5},
         a:{prof:1,acc:0,S:3,I:15,Kv:1200,eta:3,ratio:2,Sw:20,P:1000}};
 
 /* ---------- calculs (reconstruits du code d'origine) ---------- */
@@ -334,7 +341,8 @@ function calc1(d){
   var rpm=Kv*Vp*eta*1.035;
   var D=Math.pow(Math.pow(1000,3)*Pm*eta*248832/(Math.pow(rpm,3)*0.84),0.2);
   var Imax=d.cmax*cap/1000;
-  return {custom:custom,autoCap:autoCap,Imax:Imax,cmax:d.cmax,cell:cap/A.E,Pw:Pw,Pm:Pm,I:I,Wm:Wm,Kv:Kv,Itot:Itot,Wacc:Wacc,cap:cap,C:C,aut:aut,Wtot:Wtot,rpm:rpm,D:D,pas:0.7*D,Wmot:Wm*N,P:P,Vp:Vp};
+  var omega=rpm*2*Math.PI/60, T=Pm/omega, Dm=Math.cbrt(T/((Math.PI/2)*d.sig*1000*d.ld))*1000, Lm=Dm*d.ld;
+  return {T:T,Dm:Dm,Lm:Lm,custom:custom,autoCap:autoCap,Imax:Imax,cmax:d.cmax,cell:cap/A.E,Pw:Pw,Pm:Pm,I:I,Wm:Wm,Kv:Kv,Itot:Itot,Wacc:Wacc,cap:cap,C:C,aut:aut,Wtot:Wtot,rpm:rpm,D:D,pas:0.7*D,Wmot:Wm*N,P:P,Vp:Vp};
 }
 function calc2(a){
   var V=AV[a.acc].V, K=PV[a.prof], eta=ETAS[a.eta].v, R=RATV[a.ratio], S=a.S, I=a.I, Kv=a.Kv, W=a.P, Sw=a.Sw;
@@ -372,6 +380,7 @@ function sync(){ // état -> champs
   document.getElementById('d-Pr').value=st.d.P;
   document.getElementById('a-eta').value=st.a.eta;
   document.getElementById('d-qr').value=st.d.q;
+  document.getElementById('d-sig').value=st.d.sig;document.getElementById('d-ld').value=st.d.ld;
   document.getElementById('d-custom').hidden=st.d.cm!==1;
   set('d-qv',QUAL[st.d.q].t+' · '+QUAL[st.d.q].s);
   document.querySelectorAll('#d-qt button').forEach(function(b){b.setAttribute('aria-current',(+b.dataset.v===st.d.q)?'true':'false')});
@@ -394,6 +403,10 @@ function render(keepFocus){
   var r=calc1(st.d);fresh1=r;
   set('r-Pw',u(r.Pw,0,'W'));set('r-I',u(r.I,0,'A'));set('r-aut',u(r.aut,1,'min'));set('r-Wt',u(r.Wtot,0,'g'));
   set('m-P',u(r.Pm,0,'W'));set('m-I',u(r.I,0,'A'));set('m-W',u(r.Wm,0,'g'));set('m-Kv',nf(r.Kv,0)+'<small>tr/min/V</small>');
+  set('m-T',u(r.T,3,'N·m'));set('m-Dm',u(r.Dm,1,'mm'));set('m-Lm',u(r.Lm,1,'mm'));
+  var p2=function(x){return ('0'+Math.round(x)).slice(-2)};
+  set('m-ref',(r.Dm<100&&r.Lm<100&&isFinite(r.Dm))?'≈ '+p2(r.Dm)+p2(r.Lm):'hors format');
+  set('d-sigv',nf(st.d.sig,0)+' kPa');set('d-ldv',nf(st.d.ld,2));
   set('k-P',u(r.Pw,0,'W'));set('k-W',u(r.Wacc,0,'g'));set('k-C',u(r.cap,0,'mAh'));set('k-D',u(r.C,1,'C'));
   document.getElementById('k-x1').hidden=document.getElementById('k-x2').hidden=!r.custom;
   if(r.custom){set('k-Imax',u(r.Imax,0,'A'));var ok=r.C<=r.cmax;set('k-ok','<span class="chip '+(ok?'ok':'bad')+'">'+(ok?'Suffisant':'Trop faible')+'</span>');
@@ -473,6 +486,8 @@ document.getElementById('a-eta').addEventListener('change',function(e){st.a.eta=
 document.getElementById('d-Pr').addEventListener('input',function(e){st.d.P=+e.target.value;render()});
 document.getElementById('d-qt').innerHTML=QUAL.map(function(o,i){return '<button type="button" data-v="'+i+'">'+o.t+'<small>'+o.s+'</small></button>'}).join('');
 document.getElementById('d-qt').addEventListener('click',function(e){var b=e.target.closest('button[data-v]');if(b){st.d.q=+b.dataset.v;render()}});
+document.getElementById('d-sig').addEventListener('input',function(e){st.d.sig=+e.target.value;render(true)});
+document.getElementById('d-ld').addEventListener('input',function(e){st.d.ld=+e.target.value;render(true)});
 document.getElementById('d-qr').addEventListener('input',function(e){st.d.q=+e.target.value;render()});
 document.addEventListener('click',function(e){
   var b=e.target.closest('[data-st]');if(!b)return;var key=b.dataset.st,p=path(key);
